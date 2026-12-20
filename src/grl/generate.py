@@ -1,0 +1,85 @@
+"""Answers with citations, and a check that the citations exist."""
+
+import json
+import re
+from dataclasses import dataclass
+
+import httpx
+
+from grl.data import Document
+
+REFUSAL = "The retrieved passages do not contain enough evidence to answer."
+_CITATION = re.compile(r"\[(\d+)\]")
+
+
+class GenerationError(Exception):
+    """The language model failed."""
+
+
+@dataclass(frozen=True)
+class Answer:
+    """A generated answer with the documents it cites.
+
+    ``grounded`` is true when the text cites at least one passage and every citation points to
+    a passage that was given. It says nothing about whether the claim matches the passage.
+    """
+
+    text: str
+    cited: tuple[str, ...]
+    grounded: bool
+
+
+class OllamaChat:
+    """A local chat model through ``/api/chat``."""
+
+    def __init__(
+        self,
+        model: str = "qwen3:8b",
+        *,
+        url: str = "http://localhost:11434",
+        client: httpx.Client | None = None,
+    ) -> None:
+        """Configure the model."""
+        self._model = model
+        self._url = url.rstrip("/")
+        self._client = client or httpx.Client(timeout=600)
+
+    def complete(self, system: str, user: str) -> str:
+        """One answer without thinking tokens.
+
+        Raises:
+            GenerationError: If the server is unreachable or answers something unexpected.
+        """
+        payload = {
+            "model": self._model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0},
+        }
+        try:
+            response = self._client.post(f"{self._url}/api/chat", json=payload)
+            response.raise_for_status()
+            return str(response.json()["message"]["content"]).strip()
+        except (httpx.HTTPError, KeyError, ValueError, json.JSONDecodeError) as error:
+            raise GenerationError(f"generation with {self._model} failed: {error!r}") from error
+
+
+SYSTEM = (
+    "You answer scientific questions from numbered passages only. Cite every claim with the "
+    "number of its passage in square brackets, for example [2]. If the passages do not answer "
+    f'the question, reply exactly: "{REFUSAL}" Do not use outside knowledge.'
+)
+
+
+def answer_question(question: str, passages: list[Document], chat: OllamaChat) -> Answer:
+    """Ask ``chat`` to answer from ``passages`` and check what it cites."""
+    if not passages:
+        return Answer(REFUSAL, (), grounded=False)
+    numbered = "\n\n".join(f"[{n}] {doc.full_text}" for n, doc in enumerate(passages, start=1))
+    text = chat.complete(SYSTEM, f"Passages:\n{numbered}\n\nQuestion: {question}")
+    numbers = [int(match) for match in _CITATION.findall(text)]
+    valid = [n for n in numbers if 1 <= n <= len(passages)]
+    cited = tuple(dict.fromkeys(passages[n - 1].id for n in valid))
+    grounded = bool(numbers) and len(valid) == len(numbers)
+    return Answer(text, cited, grounded=grounded)

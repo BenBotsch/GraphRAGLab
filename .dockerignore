@@ -1,0 +1,7 @@
+.venv/
+.git/
+docs/
+tests/
+.github/
+results/
+.tmp/
