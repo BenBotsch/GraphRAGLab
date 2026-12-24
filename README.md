@@ -31,6 +31,8 @@ cite the passages they use, and the citations are checked.
   test claims with relevance judgements. The download is refused if its SHA-256 differs.
 - **Negative results stay in.** The graph does not help here, and the README says so.
 
+More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.dev/en/).
+
 ## Results
 
 Test split, 300 queries. Intervals are 95% bootstrap intervals over the queries. The graph
