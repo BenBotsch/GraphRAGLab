@@ -24,6 +24,8 @@ dev = [
     "pytest-cov>=7.1",
     "ruff>=0.11",
 ]
+# Only needed to redraw the README figures: scripts/figures.py.
+figures = ["figurekit>=1.7"]
 
 [tool.uv]
 default-groups = ["dev"]

@@ -1,19 +1,39 @@
+<div align="center">
+
 # GraphRAGLab
 
-Retrieval for scientific claims, measured instead of assumed. The project compares lexical search
-(BM25), dense search (embeddings from a local model), their fusion, and a light knowledge graph
-whose links are followed with Personalized PageRank. Answers cite the passages they use, and the
-citations are checked.
+**Retrieval for scientific claims, measured instead of assumed.**
 
-Everything runs locally: [Ollama](https://ollama.com) serves the embedding model (`bge-m3`) and
-the answer model (`qwen3:8b`). No API keys and no data leave the machine.
+[![CI](https://github.com/BenBotsch/GraphRAGLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BenBotsch/GraphRAGLab/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
+![Runs locally with Ollama](https://img.shields.io/badge/runs-locally-1baf7a)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-## Data
+[Results](#results) · [How it works](#how-it-works) · [Quick start](#quick-start) ·
+[Development](#development) · [Limits](#limits)
 
-[BEIR SciFact](https://github.com/beir-cellar/beir): 5,183 abstracts, 300 test claims with
-relevance judgements. The download is pinned to a SHA-256 and refused if it differs.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/gain-dark.svg">
+  <img src="docs/figures/gain.svg" alt="Gain in nDCG@10 over BM25 with 95% intervals: the hybrid and the hybrid with graph gain 0.030 and stay above zero, dense search and the graph alone do not differ clearly from BM25.">
+</picture>
 
-## Result
+</div>
+
+GraphRAGLab compares lexical search (BM25), dense search (embeddings from a local model), their
+fusion, and a light knowledge graph whose links are followed with Personalized PageRank. Answers
+cite the passages they use, and the citations are checked.
+
+- **Measured with uncertainty.** Every method runs on the same 300 claims, with bootstrap intervals
+  and paired differences.
+- **Local only.** [Ollama](https://ollama.com) serves the embedding model (`bge-m3`) and the answer
+  model (`qwen3:8b`). No API keys and no data leave the machine.
+- **Pinned data.** [BEIR SciFact](https://github.com/beir-cellar/beir) has 5,183 abstracts and 300
+  test claims with relevance judgements. The download is refused if its SHA-256 differs.
+- **Negative results stay in.** The graph does not help here, and the README says so.
+
+More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.dev/en/).
+
+## Results
 
 Test split, 300 queries. Intervals are 95% bootstrap intervals over the queries. The graph
 parameters (`alpha=0.3`, `weight=0.25`) were chosen on the train split only.
@@ -36,15 +56,21 @@ What the numbers say:
 - The graph alone has the same Recall@10 as the hybrid, so it finds the right documents but ranks
   them worse. That is why it is used for expansion and not as a replacement.
 
-Raw numbers are in `results/metrics-test.json`.
+Raw numbers are in [results/metrics-test.json](results/metrics-test.json).
 
-## Method
+## How it works
 
-```text
-query ──> BM25 ─────────┐
-      └─> bge-m3 dense ─┴─> reciprocal rank fusion ──> seeds ──> Personalized PageRank ──> ranking
-                                                                     ▲
-                                  document–keyphrase graph (tf-idf edge weights)
+```mermaid
+flowchart LR
+    query([Query]) --> bm25[BM25]
+    query --> dense[Dense search, bge-m3]
+    bm25 --> fusion[Reciprocal rank fusion]
+    dense --> fusion
+    fusion -->|seeds| pagerank[Personalized PageRank]
+    kg[(Document and keyphrase graph)] --> pagerank
+    pagerank --> ranking[Ranked passages]
+    ranking --> answer[Answer, qwen3:8b]
+    answer --> check{{Citation check}}
 ```
 
 - `grl.graph`: bipartite graph of documents and entities. Entities are keyphrases by default
@@ -56,23 +82,45 @@ query ──> BM25 ─────────┐
   citation points to a passage that was given. It does not check that the claim matches the
   passage.
 
-## Use
+## Quick start
 
-```text
+Needs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com).
+
+```sh
 uv sync
 ollama pull bge-m3 && ollama pull qwen3:8b
 
 uv run grl download
 uv run grl index
-uv run grl tune                                          # graph parameters, train split
-uv run grl evaluate --alpha 0.3 --graph-weight 0.25      # test split
 uv run grl ask "Does statin therapy reduce mortality?"
 uv run grl serve                                         # GET /search, /ask, /health
 ```
 
-Checks: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`
-(coverage must stay at 85% or more). Tests use a small synthetic corpus, a hashing embedder and
-mocked HTTP, so they need neither Ollama nor the download.
+To reproduce the results:
+
+```sh
+uv run grl tune                                          # graph parameters, train split
+uv run grl evaluate --alpha 0.3 --graph-weight 0.25      # test split
+uv run --group figures python scripts/figures.py         # figure from the new results
+```
+
+## Development
+
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest --cov                                      # coverage must stay at 85% or more
+```
+
+Tests use a small synthetic corpus, a hashing embedder and mocked HTTP, so they need neither Ollama
+nor the download. Work happens on `develop`, `main` receives releases. The rules for contributors
+and coding agents are in [AGENTS.md](AGENTS.md).
+
+```text
+src/grl/       search, graph, evaluation, answers, API and command line
+tests/         tests on synthetic data
+results/       metrics of the test split
+scripts/       figures for this README
+```
 
 ## Limits
 
@@ -80,6 +128,6 @@ mocked HTTP, so they need neither Ollama nor the download.
 - The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated.
 - Citation checking confirms that a cited passage exists, not that it supports the claim.
 
-## Licence
+## License
 
-MIT. SciFact has its own terms, see the BEIR repository.
+MIT, see [LICENSE](LICENSE). SciFact has its own terms, see the BEIR repository.
