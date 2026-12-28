@@ -2,11 +2,14 @@
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
 from grl.data import Document
+from grl.guard import NOTICE, fence, strip_instructions
 
 REFUSAL = "The retrieved passages do not contain enough evidence to answer."
 _CITATION = re.compile(r"\[(\d+)\]")
@@ -27,6 +30,19 @@ class Answer:
     text: str
     cited: tuple[str, ...]
     grounded: bool
+
+
+Message = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Reply:
+    """One message of the model, with the tool calls it asks for and its token counts."""
+
+    content: str
+    tool_calls: tuple[dict[str, Any], ...] = ()
+    prompt_tokens: int = 0
+    output_tokens: int = 0
 
 
 class OllamaChat:
@@ -50,25 +66,50 @@ class OllamaChat:
         Raises:
             GenerationError: If the server is unreachable or answers something unexpected.
         """
-        payload = {
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        return self.converse(messages).content
+
+    def converse(self, messages: Sequence[Message], tools: Sequence[dict[str, Any]] = ()) -> Reply:
+        """The next message of a conversation; with ``tools`` it may ask to call one.
+
+        Raises:
+            GenerationError: If the server is unreachable or answers something unexpected.
+        """
+        payload: dict[str, Any] = {
             "model": self._model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": list(messages),
             "stream": False,
             "think": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": 8192},
         }
+        if tools:
+            payload["tools"] = list(tools)
         try:
             response = self._client.post(f"{self._url}/api/chat", json=payload)
             response.raise_for_status()
-            return str(response.json()["message"]["content"]).strip()
-        except (httpx.HTTPError, KeyError, ValueError, json.JSONDecodeError) as error:
+            body = response.json()
+            message = body["message"]
+            return Reply(
+                str(message.get("content", "")).strip(),
+                tuple(message.get("tool_calls") or ()),
+                int(body.get("prompt_eval_count", 0)),
+                int(body.get("eval_count", 0)),
+            )
+        except (
+            httpx.HTTPError,
+            AttributeError,
+            KeyError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as error:
             raise GenerationError(f"generation with {self._model} failed: {error!r}") from error
 
 
 SYSTEM = (
     "You answer scientific questions from numbered passages only. Cite every claim with the "
     "number of its passage in square brackets, for example [2]. If the passages do not answer "
-    f'the question, reply exactly: "{REFUSAL}" Do not use outside knowledge.'
+    f'the question, reply exactly: "{REFUSAL}" Do not use outside knowledge. {NOTICE}'
 )
 
 
@@ -76,7 +117,9 @@ def answer_question(question: str, passages: list[Document], chat: OllamaChat) -
     """Ask ``chat`` to answer from ``passages`` and check what it cites."""
     if not passages:
         return Answer(REFUSAL, (), grounded=False)
-    numbered = "\n\n".join(f"[{n}] {doc.full_text}" for n, doc in enumerate(passages, start=1))
+    numbered = "\n".join(
+        fence(n, strip_instructions(doc.full_text)[0]) for n, doc in enumerate(passages, start=1)
+    )
     text = chat.complete(SYSTEM, f"Passages:\n{numbered}\n\nQuestion: {question}")
     numbers = [int(match) for match in _CITATION.findall(text)]
     valid = [n for n in numbers if 1 <= n <= len(passages)]

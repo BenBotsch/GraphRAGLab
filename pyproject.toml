@@ -26,6 +26,8 @@ dev = [
 ]
 # Only needed to redraw the README figures: scripts/figures.py.
 figures = ["figurekit>=1.7"]
+# Only needed to convert HotpotQA: grl download --dataset hotpot.
+multihop = ["pyarrow>=19"]
 
 [tool.uv]
 default-groups = ["dev"]
@@ -56,7 +58,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*"]
+module = ["scipy.*", "pyarrow.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
