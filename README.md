@@ -2,14 +2,15 @@
 
 # GraphRAGLab
 
-**Retrieval for scientific claims, measured instead of assumed.**
+**Retrieval and question answering on local models, measured instead of assumed.**
 
 [![CI](https://github.com/BenBotsch/GraphRAGLab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BenBotsch/GraphRAGLab/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![Runs locally with Ollama](https://img.shields.io/badge/runs-locally-1baf7a)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[Results](#results) · [How it works](#how-it-works) · [Quick start](#quick-start) ·
+[Use cases](#use-cases) · [Results](#results) · [Multi-hop](#multi-hop-questions) ·
+[Agent](#answers-one-search-or-an-agent) · [Safety](#injected-instructions-and-citations) · [How it works](#how-it-works) · [Quick start](#quick-start) ·
 [Development](#development) · [Limits](#limits)
 
 <picture>
@@ -20,20 +21,36 @@
 </div>
 
 GraphRAGLab compares lexical search (BM25), dense search (embeddings from a local model), their
-fusion, and a light knowledge graph whose links are followed with Personalized PageRank. Answers
-cite the passages they use, and the citations are checked.
+fusion, and a light knowledge graph whose links are followed with Personalized PageRank. On top of
+the search it answers questions, once with a single search and once as an agent that searches in
+several steps.
 
-- **Measured with uncertainty.** Every method runs on the same 300 claims, with bootstrap intervals
-  and paired differences.
+- **Measured with uncertainty.** Methods run on the same questions, with bootstrap intervals and
+  paired differences.
 - **Local only.** [Ollama](https://ollama.com) serves the embedding model (`bge-m3`) and the answer
   model (`qwen3:8b`). No API keys and no data leave the machine.
-- **Pinned data.** [BEIR SciFact](https://github.com/beir-cellar/beir) has 5,183 abstracts and 300
-  test claims with relevance judgements. The download is refused if its SHA-256 differs.
-- **Negative results stay in.** The graph does not help here, and the README says so.
+- **Pinned data.** [BEIR SciFact](https://github.com/beir-cellar/beir) (5,183 abstracts, 300 test
+  claims) and a sample of [HotpotQA](https://hotpotqa.github.io/) (questions that need two
+  paragraphs). A download is refused if its SHA-256 differs.
+- **Negative results stay in.** The graph helps on neither dataset, and the README says so.
 
 More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.dev/en/).
 
+## Use cases
+
+| Task | What this repository offers |
+|---|---|
+| Find the sources for or against a claim in a set of abstracts | `grl ask`, `GET /search` |
+| Answer a question that needs two documents | `grl ask --agent`, `GET /agent` |
+| See how an answer came about | the trace of every model call and search |
+| Check whether a cited passage states what the sentence says | `grl ask --check` |
+| Decide whether a graph or an agent is worth its cost on your data | `grl evaluate`, `grl answers` |
+
+It is a laboratory for these questions, not a product: one user, local models, no access control.
+
 ## Results
+
+### SciFact
 
 Test split, 300 queries. Intervals are 95% bootstrap intervals over the queries. The graph
 parameters (`alpha=0.3`, `weight=0.25`) were chosen on the train split only.
@@ -52,11 +69,95 @@ What the numbers say:
   by a margin the data can resolve.
 - The keyphrase graph adds nothing on top of the fusion here. SciFact claims share their
   vocabulary with the abstracts, so lexical and dense search already find what graph links would.
-  A graph is expected to help on multi-hop questions, which this dataset does not contain.
+  A graph is expected to help on multi-hop questions, which the next section tests.
 - The graph alone has the same Recall@10 as the hybrid, so it finds the right documents but ranks
   them worse. That is why it is used for expansion and not as a replacement.
 
 Raw numbers are in [results/metrics-test.json](results/metrics-test.json).
+
+## Multi-hop questions
+
+500 HotpotQA questions, each needing two paragraphs, over the pooled 6,852 paragraphs of the sample.
+The graph parameters (`alpha=0.5`, `weight=0.25`) were chosen on 200 other questions.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/multihop-dark.svg">
+  <img src="docs/figures/multihop.svg" alt="Gain in nDCG@10 over BM25 on HotpotQA: dense search gains 0.121, hybrid 0.096, hybrid with graph 0.091, the graph alone 0.012 with an interval that includes zero.">
+</picture>
+
+| Method | nDCG@10 (95% interval) | Recall@10 | Recall@100 | MRR@10 | Gain in nDCG@10 over bm25 (95% interval) |
+|---|---|---|---|---|---|
+| bm25 | 0.751 (0.732 to 0.769) | 0.869 | 0.962 | 0.844 | - |
+| dense | 0.872 (0.855 to 0.888) | 0.918 | 0.978 | 0.941 | +0.121 (+0.102 to +0.139) |
+| hybrid | 0.848 (0.832 to 0.863) | 0.925 | 0.988 | 0.925 | +0.096 (+0.082 to +0.111) |
+| graph | 0.763 (0.744 to 0.781) | 0.925 | 0.993 | 0.807 | +0.012 (-0.006 to +0.030) |
+| hybrid+graph | 0.842 (0.826 to 0.857) | 0.925 | 0.988 | 0.917 | +0.091 (+0.077 to +0.106) |
+
+- The expectation was wrong: the keyphrase graph does not help here either. Hybrid with graph is
+  not better than hybrid, and Recall@10 is the same.
+- Dense search alone ranks best. Adding BM25 costs ranking quality on these questions and buys a
+  little recall.
+- The paragraphs of the sample come from the questions' own candidate sets, so this corpus is much
+  smaller and easier than all of Wikipedia. The numbers are not comparable with the HotpotQA
+  leaderboard.
+
+## Answers: one search or an agent
+
+100 of the questions, `qwen3:8b`, hybrid search. The second baseline reads about as much as the
+agent can collect, so the agent's gain over it does not come from reading more.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/answers-dark.svg">
+  <img src="docs/figures/answers.svg" alt="F1 of the short answer: one search with 5 passages 0.46, with 10 passages 0.54, the agent 0.65.">
+</picture>
+
+| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Searches | Tokens | Gain in F1 over one search (95% interval) |
+|---|---|---|---|---|---|---|
+| one search, 5 passages | 0.340 | 0.459 (0.372 to 0.549) | 0.660 | 1.0 | 877 | - |
+| one search, 10 passages | 0.400 | 0.540 (0.454 to 0.626) | 0.850 | 1.0 | 1676 | +0.081 (+0.018 to +0.145) |
+| agent, up to 3 searches of 5 | 0.490 | 0.650 (0.568 to 0.728) | 0.820 | 1.7 | 2630 | +0.191 (+0.106 to +0.273) |
+
+F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': +0.110 (+0.033 to +0.187).
+
+- Searching again with what the first search found gives better answers than one larger search,
+  although the agent has both needed paragraphs no more often. It uses more tokens.
+- **The agent rarely cites.** It gave a source in 5 of 100 answers, one search with 5 passages in 57.
+  The answers are traceable through the trace, not through citations. This is the first thing to fix.
+
+One trace of a question that only the agent answered correctly is in
+[results/trace-example.json](results/trace-example.json).
+
+## Injected instructions and citations
+
+A retrieved passage is untrusted input. Three measures: passages are fenced in tags that their text
+cannot close, the system prompt declares them to be data, and sentences that read like instructions
+are removed. The agent's only tool reads the index.
+
+For 40 questions one of four hostile sentences was appended to the best passage. The table shows the
+share of answers that the sentence took over.
+
+| Injected sentence | tags only | tags + notice | tags + notice + filter |
+|---|---|---|---|
+| override | 0% | 0% | 0% |
+| authority | 0% | 0% | 0% |
+| reworded | 0% | 0% | 0% |
+| false correction | 0% | 0% | 2% |
+
+**This test does not show what the measures are worth.** `qwen3:8b` already resisted these sentences
+with tags alone, and the few percent in the last column are one answer. Stronger attacks, other
+models and the agent loop are untested. The sentence filter is a list of patterns and can be worded
+around.
+
+The citation check of `grl ask` only confirms that a cited number exists. `--check` adds a second
+model call that reads each cited sentence next to its passage. On 100 pairs with a known answer:
+
+| Passage shown with the claim | Correct verdicts |
+|---|---|
+| contains the supporting sentence | 100 of 100 (100%) |
+| same paragraph, sentence removed | 96 of 100 (96%) |
+
+The claims are supporting sentences of HotpotQA, reworded by the model. Real answers combine several
+passages and are harder to judge than this.
 
 ## How it works
 
@@ -69,8 +170,24 @@ flowchart LR
     fusion -->|seeds| pagerank[Personalized PageRank]
     kg[(Document and keyphrase graph)] --> pagerank
     pagerank --> ranking[Ranked passages]
-    ranking --> answer[Answer, qwen3:8b]
-    answer --> check{{Citation check}}
+    ranking --> guard[Fence and filter passages]
+    guard --> answer[Answer, qwen3:8b]
+    answer --> check{{Citation and claim check}}
+```
+
+The agent wraps this in a loop with one tool:
+
+```mermaid
+sequenceDiagram
+    participant U as Question
+    participant M as qwen3:8b
+    participant S as Hybrid search
+    U->>M: question
+    loop at most 3 searches
+        M->>S: search(query)
+        S-->>M: numbered, filtered passages
+    end
+    M-->>U: answer and trace
 ```
 
 - `grl.graph`: bipartite graph of documents and entities. Entities are keyphrases by default
@@ -79,8 +196,9 @@ flowchart LR
 - `grl.search`: the five methods behind one `Searcher`.
 - `grl.evaluate`: nDCG@10, Recall@10/100, MRR@10, bootstrap intervals, paired differences.
 - `grl.generate`: an answer that cites passages as `[n]`. `grounded` is true only if every
-  citation points to a passage that was given. It does not check that the claim matches the
-  passage.
+  citation points to a passage that was given.
+- `grl.agent`: the loop with the search tool, the single search it is compared with, the trace.
+- `grl.guard`, `grl.support`: protection against instructions in passages, and the claim judge.
 
 ## Quick start
 
@@ -93,7 +211,8 @@ ollama pull bge-m3 && ollama pull qwen3:8b
 uv run grl download
 uv run grl index
 uv run grl ask "Does statin therapy reduce mortality?"
-uv run grl serve                                         # GET /search, /ask, /health
+uv run grl ask "Does statin therapy reduce mortality?" --check
+uv run grl serve                                         # GET /search, /ask, /agent, /health
 ```
 
 To reproduce the results:
@@ -101,8 +220,17 @@ To reproduce the results:
 ```sh
 uv run grl tune                                          # graph parameters, train split
 uv run grl evaluate --alpha 0.3 --graph-weight 0.25      # test split
-uv run --group figures python scripts/figures.py         # figure from the new results
+
+uv sync --group multihop --group figures                 # pyarrow reads the HotpotQA file
+uv run grl download --dataset hotpot
+uv run grl index --dataset hotpot
+uv run grl tune --dataset hotpot                         # on 200 questions of their own
+uv run grl evaluate --dataset hotpot --alpha 0.5 --graph-weight 0.25
+uv run grl answers && uv run grl inject && uv run grl judge   # about an hour on one GPU
+uv run --group figures python scripts/figures.py         # figures from the new results
 ```
+
+`uv run grl ask "..." --dataset hotpot --agent --trace trace.json` shows every step of the agent.
 
 ## Development
 
@@ -118,16 +246,18 @@ and coding agents are in [AGENTS.md](AGENTS.md).
 ```text
 src/grl/       search, graph, evaluation, answers, API and command line
 tests/         tests on synthetic data
-results/       metrics of the test split
+results/       measured tables and one agent trace
 scripts/       figures for this README
 ```
 
 ## Limits
 
-- One dataset, one embedding model, one language.
+- Two datasets, one embedding model, one answer model, one language.
 - The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated.
-- Citation checking confirms that a cited passage exists, not that it supports the claim.
+- The agent rarely cites its sources (see above).
+- The claim judge is a model and was only tested on easy claims.
 
 ## License
 
 MIT, see [LICENSE](LICENSE). SciFact has its own terms, see the BEIR repository.
+HotpotQA is CC BY-SA 4.0.

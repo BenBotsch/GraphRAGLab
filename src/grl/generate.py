@@ -2,7 +2,9 @@
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -29,6 +31,19 @@ class Answer:
     grounded: bool
 
 
+Message = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Reply:
+    """One message of the model, with the tool calls it asks for and its token counts."""
+
+    content: str
+    tool_calls: tuple[dict[str, Any], ...] = ()
+    prompt_tokens: int = 0
+    output_tokens: int = 0
+
+
 class OllamaChat:
     """A local chat model through ``/api/chat``."""
 
@@ -50,18 +65,43 @@ class OllamaChat:
         Raises:
             GenerationError: If the server is unreachable or answers something unexpected.
         """
-        payload = {
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        return self.converse(messages).content
+
+    def converse(self, messages: Sequence[Message], tools: Sequence[dict[str, Any]] = ()) -> Reply:
+        """The next message of a conversation; with ``tools`` it may ask to call one.
+
+        Raises:
+            GenerationError: If the server is unreachable or answers something unexpected.
+        """
+        payload: dict[str, Any] = {
             "model": self._model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": list(messages),
             "stream": False,
             "think": False,
-            "options": {"temperature": 0},
+            "options": {"temperature": 0, "num_ctx": 8192},
         }
+        if tools:
+            payload["tools"] = list(tools)
         try:
             response = self._client.post(f"{self._url}/api/chat", json=payload)
             response.raise_for_status()
-            return str(response.json()["message"]["content"]).strip()
-        except (httpx.HTTPError, KeyError, ValueError, json.JSONDecodeError) as error:
+            body = response.json()
+            message = body["message"]
+            return Reply(
+                str(message.get("content", "")).strip(),
+                tuple(message.get("tool_calls") or ()),
+                int(body.get("prompt_eval_count", 0)),
+                int(body.get("eval_count", 0)),
+            )
+        except (
+            httpx.HTTPError,
+            AttributeError,
+            KeyError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as error:
             raise GenerationError(f"generation with {self._model} failed: {error!r}") from error
 
 

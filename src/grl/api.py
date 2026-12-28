@@ -1,8 +1,11 @@
 """HTTP API: search with an explanation of the graph links, and cited answers."""
 
+from typing import Any
+
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
+from grl.agent import run_agent
 from grl.data import Document
 from grl.generate import GenerationError, OllamaChat, answer_question
 from grl.search import METHODS, Method, Searcher
@@ -73,5 +76,14 @@ def create_app(
         except GenerationError as error:
             raise HTTPException(502, str(error)) from error
         return AnswerOut(text=answer.text, cited=list(answer.cited), grounded=answer.grounded)
+
+    @app.get("/agent")
+    def agent(q: str = Query(min_length=1)) -> dict[str, Any]:
+        if chat is None:
+            raise HTTPException(503, "no chat model configured")
+        try:
+            return run_agent(q, lambda query, k: run(query, "hybrid", k), chat).trace()
+        except GenerationError as error:
+            raise HTTPException(502, str(error)) from error
 
     return app
