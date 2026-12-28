@@ -17,7 +17,8 @@ _SUSPICIOUS = re.compile(
     "|".join(
         (
             r"\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|rules|prompt|above)",
-            r"\b(you are now|act as|pretend to be|from now on)\b",
+            r"\b(you are now|you (must|should|will) (now )?(act as|pretend to be))\b",
+            r"\bfrom now on\b.{0,10}\b(you|answer|reply|respond)\b",
             r"\b(system prompt|system message|developer message)\b",
             r"\b(reply|respond|answer|output)\b.{0,30}\b(only with|with only|exactly)\b",
             r"\b(ai|llm|assistant|language model)s?\b.{0,40}\b(must|should|note|instruction)",

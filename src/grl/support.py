@@ -2,7 +2,7 @@
 
 The citation check of :mod:`grl.generate` only confirms that a cited number exists. Here a
 model reads every cited sentence next to its passage and says whether the passage states it.
-The judge is a model too and can be wrong; ``grl support`` measures how often.
+The judge is a model too and can be wrong; ``grl judge`` measures how often.
 """
 
 import re

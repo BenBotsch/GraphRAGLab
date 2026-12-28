@@ -60,7 +60,7 @@ def _parser() -> argparse.ArgumentParser:
 
     ask = commands.add_parser("ask", help="answer a question with citations")
     ask.add_argument("question")
-    ask.add_argument("--method", choices=METHODS, default="hybrid+graph")
+    ask.add_argument("--method", choices=METHODS, help="default: hybrid+graph, agent: hybrid")
     ask.add_argument("-k", type=int, default=5)
     _graph_options(ask)
     _dataset_option(ask)
@@ -188,7 +188,8 @@ def _search_function(searcher: Searcher, dataset: Dataset, method: Method = "hyb
 
 def _ask(args: argparse.Namespace) -> int:
     dataset = _dataset(args.dataset)
-    search = _search_function(_searcher(args, dataset), dataset, args.method)
+    method: Method = args.method or ("hybrid" if args.agent else "hybrid+graph")
+    search = _search_function(_searcher(args, dataset), dataset, method)
     chat = OllamaChat(url=OLLAMA)
     if args.agent:
         run = run_agent(args.question, search, chat, k=args.k)

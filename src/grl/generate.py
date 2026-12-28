@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from grl.data import Document
+from grl.guard import NOTICE, fence, strip_instructions
 
 REFUSAL = "The retrieved passages do not contain enough evidence to answer."
 _CITATION = re.compile(r"\[(\d+)\]")
@@ -108,7 +109,7 @@ class OllamaChat:
 SYSTEM = (
     "You answer scientific questions from numbered passages only. Cite every claim with the "
     "number of its passage in square brackets, for example [2]. If the passages do not answer "
-    f'the question, reply exactly: "{REFUSAL}" Do not use outside knowledge.'
+    f'the question, reply exactly: "{REFUSAL}" Do not use outside knowledge. {NOTICE}'
 )
 
 
@@ -116,7 +117,9 @@ def answer_question(question: str, passages: list[Document], chat: OllamaChat) -
     """Ask ``chat`` to answer from ``passages`` and check what it cites."""
     if not passages:
         return Answer(REFUSAL, (), grounded=False)
-    numbered = "\n\n".join(f"[{n}] {doc.full_text}" for n, doc in enumerate(passages, start=1))
+    numbered = "\n".join(
+        fence(n, strip_instructions(doc.full_text)[0]) for n, doc in enumerate(passages, start=1)
+    )
     text = chat.complete(SYSTEM, f"Passages:\n{numbered}\n\nQuestion: {question}")
     numbers = [int(match) for match in _CITATION.findall(text)]
     valid = [n for n in numbers if 1 <= n <= len(passages)]

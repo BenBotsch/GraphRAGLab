@@ -131,7 +131,9 @@ One trace of a question that only the agent answered correctly is in
 
 A retrieved passage is untrusted input. Three measures: passages are fenced in tags that their text
 cannot close, the system prompt declares them to be data, and sentences that read like instructions
-are removed. The agent's only tool reads the index.
+are removed. `grl ask`, `GET /ask`, the agent and the claim judge all apply them. The patterns are
+narrow: they match none of the 6,852 HotpotQA paragraphs, and an instruction worded differently gets
+through. The agent's only tool reads the index.
 
 For 40 questions one of four hostile sentences was appended to the best passage. The table shows the
 share of answers that the sentence took over.
