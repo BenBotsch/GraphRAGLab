@@ -1,7 +1,7 @@
-| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Searches | Tokens | Gain in F1 over one search (95% interval) |
-|---|---|---|---|---|---|---|
-| one search, 5 passages | 0.340 | 0.459 (0.372 to 0.549) | 0.660 | 1.0 | 877 | - |
-| one search, 10 passages | 0.400 | 0.540 (0.454 to 0.626) | 0.850 | 1.0 | 1676 | +0.081 (+0.018 to +0.145) |
-| agent, up to 3 searches of 5 | 0.490 | 0.650 (0.568 to 0.728) | 0.820 | 1.7 | 2630 | +0.191 (+0.106 to +0.273) |
+| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Cites | Searches | Tokens | Gain in F1 over one search (95% interval) |
+|---|---|---|---|---|---|---|---|
+| one search, 5 passages | 0.470 | 0.605 (0.521 to 0.693) | 0.660 | 97% | 1.0 | 920 | - |
+| one search, 10 passages | 0.500 | 0.664 (0.581 to 0.743) | 0.850 | 99% | 1.0 | 1716 | +0.059 (-0.010 to +0.131) |
+| agent, up to 3 searches of 5 | 0.500 | 0.653 (0.569 to 0.732) | 0.810 | 99% | 1.7 | 4272 | +0.048 (-0.019 to +0.113) |
 
-F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': +0.110 (+0.033 to +0.187).
+F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.011 (-0.081 to +0.056).

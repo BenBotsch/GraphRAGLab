@@ -73,7 +73,7 @@ def draw_answers(theme: figkit.Theme) -> Figure:
     ax.set_xlabel("F1 of the short answer")
     figkit.title(
         ax,
-        "Searching again gives better answers",
+        "The agent does not beat one larger search",
         theme,
         subtitle="HotpotQA sample, 100 questions, qwen3:8b, 95% bootstrap intervals",
     )
