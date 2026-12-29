@@ -37,6 +37,12 @@ def test_bm25_ranks_matching_document_first(dataset: data.Dataset) -> None:
     assert hits[0][0] == "d5"
 
 
+def test_bm25_matches_word_forms_and_ignores_stop_words() -> None:
+    index = BM25({"a": "The statin lowered risks.", "b": "What the doctor said."})
+    assert [i for i, _ in index.search("do statins lower the risk", 5)] == ["a"]
+    assert index.search("what is the", 5) == []
+
+
 def test_tokenize_keeps_words_of_any_script_whole() -> None:
     assert tokenize("Beyoncé Müller, TNF-\u03b1") == ["beyoncé", "müller", "tnf-\u03b1"]
     decomposed = unicodedata.normalize("NFD", "Müller")

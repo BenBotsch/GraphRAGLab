@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.28",
     "numpy>=2.0",
     "pydantic>=2.10",
+    "pystemmer>=3.0",
     "scipy>=1.14",
     "uvicorn>=0.34",
 ]
@@ -58,7 +59,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "pyarrow.*"]
+module = ["scipy.*", "pyarrow.*", "Stemmer"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

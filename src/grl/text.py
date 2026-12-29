@@ -1,7 +1,10 @@
 """Tokenising shared by BM25 and the entity extractor."""
 
 import re
+import threading
 import unicodedata
+
+import Stemmer
 
 # Function words carry no topic; the list is short on purpose, BM25 weights the rest by rarity.
 STOPWORDS = frozenset(
@@ -97,6 +100,8 @@ STOPWORDS = frozenset(
 
 # Letters and digits of any script, with hyphens inside; the underscore separates.
 _TOKEN = re.compile(r"[^\W_](?:(?:[^\W_]|-)*[^\W_])?")
+# A stemmer keeps state and must not be shared: the API searches in several threads.
+_LOCAL = threading.local()
 
 
 def tokenize(text: str) -> list[str]:
@@ -108,3 +113,12 @@ def tokenize(text: str) -> list[str]:
 def content_tokens(text: str) -> list[str]:
     """Tokens without stop words."""
     return [token for token in tokenize(text) if token not in STOPWORDS]
+
+
+def stemmed_tokens(text: str) -> list[str]:
+    """Content tokens reduced to their English stem, the terms of BM25."""
+    stemmer = getattr(_LOCAL, "stemmer", None)
+    if stemmer is None:
+        stemmer = _LOCAL.stemmer = Stemmer.Stemmer("english")
+    stems: list[str] = stemmer.stemWords(content_tokens(text))
+    return stems
