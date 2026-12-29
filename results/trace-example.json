@@ -1,64 +1,76 @@
 {
-  "id": "5a716eeb5542994082a3e82e",
-  "gold": "William Powell",
-  "question": "What actor starred with Virginia Katherine McMath in Star of Midnight?  ",
-  "answer": "William Powell",
-  "text": "Answer: William Powell",
-  "cited": [],
+  "id": "5a7380b955429908901be2d4",
+  "gold": "Monsters, Inc.",
+  "question": "Which film is older, Monsters, Inc. or Earth?",
+  "answer": "Monsters, Inc",
+  "text": "Monsters, Inc. was released in 2001 [2]. Earth was released in 2007 [6]. Answer: Monsters, Inc.",
+  "cited": [
+    "Monsters, Inc.",
+    "Earth (2007 film)"
+  ],
   "steps": [
     {
       "kind": "model",
-      "ms": 4600.0,
-      "prompt_tokens": 297,
-      "output_tokens": 21,
+      "ms": 7204.9,
+      "prompt_tokens": 295,
+      "output_tokens": 23,
       "query": "",
       "documents": [],
       "removed": []
     },
     {
       "kind": "search",
-      "ms": 2254.3,
+      "ms": 316.1,
       "prompt_tokens": 0,
       "output_tokens": 0,
-      "query": "Star of Midnight",
+      "query": "Monsters, Inc.",
       "documents": [
-        "Midnight Star: Renegade",
-        "Star of Midnight",
-        "Operator (Midnight Star song)",
-        "The Midnight Man (1974 film)",
-        "Dustin Hoffman filmography"
+        "List of Monsters, Inc. characters",
+        "Monsters, Inc.",
+        "Monsters, Inc. (franchise)",
+        "Monsters, Inc. Scream Team",
+        "Monsters University"
       ],
       "removed": []
     },
     {
       "kind": "model",
-      "ms": 2097.3,
-      "prompt_tokens": 1020,
-      "output_tokens": 25,
+      "ms": 8006.1,
+      "prompt_tokens": 1040,
+      "output_tokens": 18,
       "query": "",
       "documents": [],
       "removed": []
     },
     {
       "kind": "search",
-      "ms": 1902.4,
+      "ms": 232.9,
       "prompt_tokens": 0,
       "output_tokens": 0,
-      "query": "Virginia Katherine McMath and Star of Midnight",
+      "query": "Earth",
       "documents": [
-        "Star of Midnight",
-        "Midnight Star: Renegade",
-        "Operator (Midnight Star song)",
-        "The Midnight Man (1974 film)",
-        "Ginger Rogers"
+        "Earth (2007 film)",
+        "The Uninhabitable Earth",
+        "The Earth is Dancing",
+        "Antarctic",
+        "Universe (role-playing game)"
       ],
       "removed": []
     },
     {
       "kind": "model",
-      "ms": 1609.6,
-      "prompt_tokens": 1603,
-      "output_tokens": 5,
+      "ms": 8306.8,
+      "prompt_tokens": 1914,
+      "output_tokens": 33,
+      "query": "",
+      "documents": [],
+      "removed": []
+    },
+    {
+      "kind": "model",
+      "ms": 8886.0,
+      "prompt_tokens": 1946,
+      "output_tokens": 35,
       "query": "",
       "documents": [],
       "removed": []

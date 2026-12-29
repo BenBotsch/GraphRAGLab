@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from grl import cli, experiments, hotpot
-from grl.agent import Defence, run_agent, single_shot
+from grl.agent import CITE_REQUEST, Defence, Run, run_agent, single_shot
 from grl.api import create_app
 from grl.bm25 import BM25
 from grl.data import DataError, Dataset, Document, load
@@ -274,3 +274,37 @@ def test_a_single_answer_is_guarded_too() -> None:
 )
 def test_ordinary_prose_is_not_stripped(text: str) -> None:
     assert strip_instructions(text) == (text, ())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kinnairdy Castle [1].\nAnswer: Kinnairdy Castle",
+        "He inherited it in 1664 [4]. Answer: Kinnairdy Castle",
+        "He inherited it [4].  **Answer:** Kinnairdy Castle.",
+        "**Answer**: Kinnairdy Castle [1]",
+    ],
+)
+def test_the_answer_line_is_found_wherever_the_model_puts_it(text: str) -> None:
+    assert Run("Which castle?", text=text).answer == "Kinnairdy Castle"
+
+
+def test_an_uncited_agent_answer_is_asked_for_its_sources(dataset: Dataset) -> None:
+    replies: Iterator[dict[str, Any]] = iter(
+        [
+            {"content": "", "tool_calls": [_call("statin")]},
+            {"content": "Answer: yes"},
+            {"content": "Statins help [1]. Answer: yes"},
+        ]
+    )
+    requests: list[dict[str, Any]] = []
+
+    def handler(payload: dict[str, Any]) -> dict[str, Any]:
+        requests.append(payload)
+        return next(replies)
+
+    run = run_agent("q", _search(dataset), _chat(handler), max_searches=3)
+
+    assert (run.answer, run.cited) == ("yes", ("d1",))
+    assert "tools" not in requests[-1]
+    assert requests[-1]["messages"][-1]["content"] == CITE_REQUEST

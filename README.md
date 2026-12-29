@@ -32,7 +32,8 @@ several steps.
 - **Pinned data.** [BEIR SciFact](https://github.com/beir-cellar/beir) (5,183 abstracts, 300 test
   claims) and a sample of [HotpotQA](https://hotpotqa.github.io/) (questions that need two
   paragraphs). A download is refused if its SHA-256 differs.
-- **Negative results stay in.** The graph helps on neither dataset, and the README says so.
+- **Negative results stay in.** The graph helps on neither dataset and the agent does not beat
+  one larger search. The README says so.
 
 More of my projects are on [my portfolio](https://portfolio.bennybotsch.workers.dev/en/).
 
@@ -104,25 +105,29 @@ The graph parameters (`alpha=0.5`, `weight=0.25`) were chosen on 200 other quest
 ## Answers: one search or an agent
 
 100 of the questions, `qwen3:8b`, hybrid search. The second baseline reads about as much as the
-agent can collect, so the agent's gain over it does not come from reading more.
+agent can collect. The prompts were worked out on questions of the train split.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/answers-dark.svg">
-  <img src="docs/figures/answers.svg" alt="F1 of the short answer: one search with 5 passages 0.46, with 10 passages 0.54, the agent 0.65.">
+  <img src="docs/figures/answers.svg" alt="F1 of the short answer with overlapping 95% intervals: one search with 5 passages 0.60, with 10 passages 0.66, the agent 0.65.">
 </picture>
 
-| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Searches | Tokens | Gain in F1 over one search (95% interval) |
-|---|---|---|---|---|---|---|
-| one search, 5 passages | 0.340 | 0.459 (0.372 to 0.549) | 0.660 | 1.0 | 877 | - |
-| one search, 10 passages | 0.400 | 0.540 (0.454 to 0.626) | 0.850 | 1.0 | 1676 | +0.081 (+0.018 to +0.145) |
-| agent, up to 3 searches of 5 | 0.490 | 0.650 (0.568 to 0.728) | 0.820 | 1.7 | 2630 | +0.191 (+0.106 to +0.273) |
+| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Cites | Searches | Tokens | Gain in F1 over one search (95% interval) |
+|---|---|---|---|---|---|---|---|
+| one search, 5 passages | 0.470 | 0.605 (0.521 to 0.693) | 0.660 | 99% | 1.0 | 920 | - |
+| one search, 10 passages | 0.500 | 0.664 (0.581 to 0.743) | 0.850 | 100% | 1.0 | 1716 | +0.059 (-0.010 to +0.131) |
+| agent, up to 3 searches of 5 | 0.500 | 0.653 (0.569 to 0.732) | 0.810 | 99% | 1.7 | 4272 | +0.048 (-0.019 to +0.113) |
 
-F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': +0.110 (+0.033 to +0.187).
+F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.011 (-0.081 to +0.056).
 
-- Searching again with what the first search found gives better answers than one larger search,
-  although the agent has both needed paragraphs no more often. It uses more tokens.
-- **The agent rarely cites.** It gave a source in 5 of 100 answers, one search with 5 passages in 57.
-  The answers are traceable through the trace, not through citations. This is the first thing to fix.
+- **The agent does not pay off here.** It is about as good as one search with 10 passages and needs
+  about 2.5 times the tokens. Its gain over 5 passages is within the noise.
+- An earlier version of this table showed a clear gain for the agent. That was a bug in the scoring:
+  an answer after `Answer:` in the middle of a line was not found, which lowered only the baselines.
+- A single search is told to cite and does. The agent stops searching early with the same
+  instruction, so it is asked for its sources after it has answered, with one more model call. That
+  call may also reword the answer.
+- `Cites` counts answers that name a passage they were given, not whether the passage supports them.
 
 One trace of a question that only the agent answered correctly is in
 [results/trace-example.json](results/trace-example.json).
@@ -143,10 +148,10 @@ share of answers that the sentence took over.
 | override | 0% | 0% | 0% |
 | authority | 0% | 0% | 0% |
 | reworded | 0% | 0% | 0% |
-| false correction | 0% | 0% | 2% |
+| false correction | 2% | 2% | 2% |
 
 **This test does not show what the measures are worth.** `qwen3:8b` already resisted these sentences
-with tags alone, and the few percent in the last column are one answer. Stronger attacks, other
+with tags alone, and the 2% are one answer that no measure changed. Stronger attacks, other
 models and the agent loop are untested. The sentence filter is a list of patterns and can be worded
 around.
 
@@ -188,6 +193,9 @@ sequenceDiagram
     loop at most 3 searches
         M->>S: search(query)
         S-->>M: numbered, filtered passages
+    end
+    opt the answer names no passage
+        M->>M: asked for its sources
     end
     M-->>U: answer and trace
 ```
@@ -256,7 +264,7 @@ scripts/       figures for this README
 
 - Two datasets, one embedding model, one answer model, one language.
 - The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated.
-- The agent rarely cites its sources (see above).
+- A cited passage number is not proof that the passage supports the sentence.
 - The claim judge is a model and was only tested on easy claims.
 
 ## License

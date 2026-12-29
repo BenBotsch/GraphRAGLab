@@ -126,9 +126,9 @@ def answer_report(outcomes: Mapping[str, Sequence[Outcome]]) -> tuple[str, dict[
     baseline = next(iter(outcomes))
     base = [o.f1 for o in outcomes[baseline]]
     lines = [
-        "| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Searches | "
+        "| Method | Exact match | F1 (95% interval) | Both paragraphs seen | Cites | Searches | "
         "Tokens | Gain in F1 over one search (95% interval) |",
-        "|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|",
     ]
     summary: dict[str, Any] = {}
     for name, rows in outcomes.items():
@@ -141,6 +141,7 @@ def answer_report(outcomes: Mapping[str, Sequence[Outcome]]) -> tuple[str, dict[
             "f1": sum(scores) / count,
             "f1_interval": [low, high],
             "both_seen": sum(o.complete for o in rows) / count,
+            "cites": sum(bool(o.run.cited) for o in rows) / count,
             "searches": sum(o.searches for o in rows) / count,
             "tokens": sum(o.tokens for o in rows) / count,
         }
@@ -152,7 +153,8 @@ def answer_report(outcomes: Mapping[str, Sequence[Outcome]]) -> tuple[str, dict[
         summary[name] = row
         lines.append(
             f"| {name} | {row['exact_match']:.3f} | {row['f1']:.3f} ({low:.3f} to {high:.3f}) | "
-            f"{row['both_seen']:.3f} | {row['searches']:.1f} | {row['tokens']:.0f} | {gain} |"
+            f"{row['both_seen']:.3f} | {row['cites']:.0%} | {row['searches']:.1f} | "
+            f"{row['tokens']:.0f} | {gain} |"
         )
     names = list(outcomes)
     if len(names) > 2:

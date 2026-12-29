@@ -32,19 +32,36 @@ SEARCH_TOOL: dict[str, Any] = {
     },
 }
 
-_FORMAT = (
-    "Cite the passages you used as [n]. End with one line 'Answer: <answer>' that contains "
-    "only the shortest possible answer, such as a name, a date, a number, yes or no. If the "
-    "passages do not contain it, end with 'Answer: unknown'. Do not use outside knowledge."
+_RULES = (
+    "a name, a date, a number, yes or no. If the passages do not contain it, end with "
+    "'Answer: unknown'. Do not use outside knowledge."
 )
-SINGLE_SYSTEM = f"You answer a question from numbered passages. {_FORMAT}"
+# Without the example and "Never reply with the Answer line alone", the model often does so and
+# cites nothing.
+_CITED_FORMAT = (
+    "Reply in two parts. First, one or two sentences with the facts you rely on, each ending in "
+    "the id of the passage it comes from, like this: 'The bridge opened in 1932 [3].' Then a "
+    "last line 'Answer: <answer>' that contains only the shortest possible answer, such as "
+    f"{_RULES} Never reply with the Answer line alone."
+)
+# The agent does not get that format up front: with it, the model stops searching after the first
+# look. It is asked for the sources after it has answered.
+_AGENT_FORMAT = (
+    "Cite the passages you used as [n]. End with one line 'Answer: <answer>' that contains only "
+    f"the shortest possible answer, such as {_RULES}"
+)
+SINGLE_SYSTEM = f"You answer a question from numbered passages. {_CITED_FORMAT}"
 AGENT_SYSTEM = (
     "You answer a question with the search tool. Many questions need two searches: first find "
     "the thing the question describes, then search for what you learned about it. Search "
-    f"before you answer. {_FORMAT}"
+    f"before you answer. {_AGENT_FORMAT}"
 )
+CITE_REQUEST = f"Your reply names no source. {_CITED_FORMAT}"
 _CITATION = re.compile(r"\[(\d+)\]")
-_ANSWER = re.compile(r"^\W*answer\W*:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
+# The marker starts a line or follows a sentence; models write both.
+_ANSWER = re.compile(
+    r"(?:^|(?<=[.!?\]]))[^\w\n]*answer[^\w\n]*:\s*(.*)$", re.IGNORECASE | re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -149,8 +166,7 @@ def run_agent(
         queries = _queries(reply.tool_calls)
         if not queries:
             if searches:
-                run.text = reply.content
-                return run
+                return _with_sources(run, chat, messages, reply.content)
             queries = [question]  # answering without looking is not allowed
             reply = Reply("", ({"function": {"name": "search", "arguments": {"query": question}}},))
         messages.append(
@@ -164,7 +180,18 @@ def run_agent(
                 result = "Search limit reached."
             messages.append({"role": "tool", "tool_name": "search", "content": result})
     messages.append({"role": "user", "content": "No more searches. Answer now."})
-    run.text = _ask(run, chat, messages, ()).content
+    return _with_sources(run, chat, messages, _ask(run, chat, messages, ()).content)
+
+
+def _with_sources(run: Run, chat: OllamaChat, messages: list[Message], text: str) -> Run:
+    """``text`` as the result of ``run``; a text that cites nothing is asked for its sources."""
+    run.text = text
+    if run.passages and not run.cited:
+        messages += [
+            {"role": "assistant", "content": text},
+            {"role": "user", "content": CITE_REQUEST},
+        ]
+        run.text = _ask(run, chat, messages, ()).content
     return run
 
 
