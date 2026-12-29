@@ -1,6 +1,7 @@
 """Tokenising shared by BM25 and the entity extractor."""
 
 import re
+import unicodedata
 
 # Function words carry no topic; the list is short on purpose, BM25 weights the rest by rarity.
 STOPWORDS = frozenset(
@@ -94,12 +95,14 @@ STOPWORDS = frozenset(
     ]
 )
 
-_TOKEN = re.compile(r"[a-z0-9][a-z0-9\-]*[a-z0-9]|[a-z0-9]")
+# Letters and digits of any script, with hyphens inside; the underscore separates.
+_TOKEN = re.compile(r"[^\W_](?:(?:[^\W_]|-)*[^\W_])?")
 
 
 def tokenize(text: str) -> list[str]:
     """Lower-case word tokens; hyphenated words such as ``t-cell`` stay together."""
-    return _TOKEN.findall(text.lower())
+    # Composed form first: a combining accent is not a letter and would split its word.
+    return _TOKEN.findall(unicodedata.normalize("NFC", text).lower())
 
 
 def content_tokens(text: str) -> list[str]:

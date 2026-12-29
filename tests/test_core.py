@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import unicodedata
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,7 @@ from grl.generate import REFUSAL, OllamaChat, answer_question
 from grl.graph import KeyphraseExtractor, KnowledgeGraph
 from grl.metrics import mrr_at_k, ndcg_at_k, recall_at_k
 from grl.search import GraphSettings, Searcher
+from grl.text import tokenize
 from tests.conftest import HashEmbedder
 
 
@@ -33,6 +35,13 @@ def test_bm25_ranks_matching_document_first(dataset: data.Dataset) -> None:
     texts = {i: d.full_text for i, d in dataset.corpus.items()}
     hits = BM25(texts).search("hippocampal memory", 3)
     assert hits[0][0] == "d5"
+
+
+def test_tokenize_keeps_words_of_any_script_whole() -> None:
+    assert tokenize("Beyoncé Müller, TNF-\u03b1") == ["beyoncé", "müller", "tnf-\u03b1"]
+    decomposed = unicodedata.normalize("NFD", "Müller")
+    assert tokenize(decomposed) == ["müller"]
+    assert tokenize("-t-cell- snake_case") == ["t-cell", "snake", "case"]
 
 
 def test_rrf_rewards_agreement() -> None:
