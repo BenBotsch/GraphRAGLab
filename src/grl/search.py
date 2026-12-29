@@ -77,8 +77,12 @@ class Searcher:
         walk = self._walk(query, hybrid)
         if method == "graph":
             return _hits(walk[:k])
+        # The walk restarts at its seeds, so they lead it. Counting them a second time would
+        # mostly reorder the hybrid hits; what the walk adds is what it reaches beyond them.
+        seeds = {doc_id for doc_id, _ in hybrid[:_SEEDS]}
+        expansion = [doc_id for doc_id, _ in walk if doc_id not in seeds]
         merged = reciprocal_rank_fusion(
-            [[doc_id for doc_id, _ in hybrid], [doc_id for doc_id, _ in walk]],
+            [[doc_id for doc_id, _ in hybrid], expansion],
             weights=[1.0, self.settings.weight],
         )
         return _hits(merged[:k])

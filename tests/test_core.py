@@ -110,6 +110,38 @@ def test_every_method_finds_the_relevant_documents(
     assert {"d1", "d3"} <= set(ids)
 
 
+class _Ranking:
+    def __init__(self, ids: list[str]) -> None:
+        self._ids = ids
+
+    def search(self, query: object, k: int) -> list[tuple[str, float]]:
+        return [(i, 1.0) for i in self._ids[:k]]
+
+
+class _ReversingWalk:
+    """Ranks the seeds backwards and reaches one document no search found."""
+
+    def rank(
+        self, seed_docs: dict[str, float], seed_entities: object, **options: object
+    ) -> list[tuple[str, float]]:
+        return [(i, 1.0) for i in [*reversed(seed_docs), "new"]]
+
+
+def test_graph_adds_documents_without_reordering_its_seeds(embedder: HashEmbedder) -> None:
+    ids = [f"d{n:02}" for n in range(12)]
+    searcher = Searcher(
+        _Ranking(ids),  # type: ignore[arg-type]
+        _Ranking(ids),  # type: ignore[arg-type]
+        embedder,
+        _ReversingWalk(),  # type: ignore[arg-type]
+        KeyphraseExtractor(),
+        settings=GraphSettings(weight=4.0),
+    )
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 13)] == ["new", *ids]
+    searcher.settings = GraphSettings(weight=0.0)
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 12)] == ids
+
+
 def test_unknown_method_is_rejected(dataset: data.Dataset, embedder: HashEmbedder) -> None:
     with pytest.raises(ValueError, match="method"):
         _searcher(dataset, embedder).search("x", "magic", 3)  # type: ignore[arg-type]

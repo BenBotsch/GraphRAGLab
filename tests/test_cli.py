@@ -40,7 +40,8 @@ def test_index_evaluate_and_tune(workspace: Path, capsys: pytest.CaptureFixture[
     metrics = json.loads((workspace / "results" / "metrics-test.json").read_text("utf-8"))
     assert set(metrics) >= {"bm25", "dense", "hybrid"}
     assert cli.main(["tune"]) == 0
-    assert "best on train" in capsys.readouterr().out
+    # All five documents are seeds, so the graph adds nothing and every setting ties.
+    assert "best on train: alpha=0.3 weight=0.0 " in capsys.readouterr().out
 
 
 def test_ask_prints_a_checked_answer(
