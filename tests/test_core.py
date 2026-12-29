@@ -43,7 +43,7 @@ def test_bm25_matches_word_forms_and_ignores_stop_words() -> None:
     assert index.search("what is the", 5) == []
 
 
-def test_tokenize_keeps_words_of_any_script_whole() -> None:
+def test_tokenize_keeps_accented_and_greek_words_whole() -> None:
     assert tokenize("Beyoncé Müller, TNF-\u03b1") == ["beyoncé", "müller", "tnf-\u03b1"]
     decomposed = unicodedata.normalize("NFD", "Müller")
     assert tokenize(decomposed) == ["müller"]
@@ -119,15 +119,15 @@ class _Ranking:
 
 
 class _ReversingWalk:
-    """Ranks the seeds backwards and reaches one document no search found."""
+    """Ranks the seeds backwards, then two other hits and one document no search found."""
 
     def rank(
         self, seed_docs: dict[str, float], seed_entities: object, **options: object
     ) -> list[tuple[str, float]]:
-        return [(i, 1.0) for i in [*reversed(seed_docs), "new"]]
+        return [(i, 1.0) for i in [*reversed(seed_docs), "d11", "d10", "new"]]
 
 
-def test_graph_adds_documents_without_reordering_its_seeds(embedder: HashEmbedder) -> None:
+def test_graph_inserts_new_documents_and_keeps_the_hybrid_order(embedder: HashEmbedder) -> None:
     ids = [f"d{n:02}" for n in range(12)]
     searcher = Searcher(
         _Ranking(ids),  # type: ignore[arg-type]
@@ -138,6 +138,8 @@ def test_graph_adds_documents_without_reordering_its_seeds(embedder: HashEmbedde
         settings=GraphSettings(weight=4.0),
     )
     assert [h.id for h in searcher.search("q", "hybrid+graph", 13)] == ["new", *ids]
+    searcher.settings = GraphSettings(weight=0.9)
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 13)] == [*ids[:7], "new", *ids[7:]]
     searcher.settings = GraphSettings(weight=0.0)
     assert [h.id for h in searcher.search("q", "hybrid+graph", 12)] == ids
 

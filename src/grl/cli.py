@@ -171,7 +171,8 @@ def _tune(args: argparse.Namespace) -> int:
     searcher = _searcher(args, dataset)  # one for the whole grid, it keeps the query vectors
     best: tuple[float, float, float] = (-1.0, 0.0, 0.0)
     # Weight 0 is the hybrid alone. Ascending order, so a tie keeps the smaller graph share.
-    for weight in (0.0, 0.25, 0.5, 1.0, 2.0, 4.0):
+    # Up to 0.5 new documents start below rank 60, from 0.75 they reach the upper ranks.
+    for weight in (0.0, 0.5, 0.75, 0.9, 1.0, 2.0):
         for alpha in (0.3, 0.5, 0.7):
             searcher.settings = GraphSettings(alpha=alpha, weight=weight)
             scores = score_method(
