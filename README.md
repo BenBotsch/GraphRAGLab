@@ -114,8 +114,8 @@ agent can collect. The prompts were worked out on questions of the train split.
 
 | Method | Exact match | F1 (95% interval) | Both paragraphs seen | Cites | Searches | Tokens | Gain in F1 over one search (95% interval) |
 |---|---|---|---|---|---|---|---|
-| one search, 5 passages | 0.470 | 0.605 (0.521 to 0.693) | 0.660 | 99% | 1.0 | 920 | - |
-| one search, 10 passages | 0.500 | 0.664 (0.581 to 0.743) | 0.850 | 100% | 1.0 | 1716 | +0.059 (-0.010 to +0.131) |
+| one search, 5 passages | 0.470 | 0.605 (0.521 to 0.693) | 0.660 | 97% | 1.0 | 920 | - |
+| one search, 10 passages | 0.500 | 0.664 (0.581 to 0.743) | 0.850 | 99% | 1.0 | 1716 | +0.059 (-0.010 to +0.131) |
 | agent, up to 3 searches of 5 | 0.500 | 0.653 (0.569 to 0.732) | 0.810 | 99% | 1.7 | 4272 | +0.048 (-0.019 to +0.113) |
 
 F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.011 (-0.081 to +0.056).
@@ -123,11 +123,13 @@ F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.011 (-0.
 - **The agent does not pay off here.** It is about as good as one search with 10 passages and needs
   about 2.5 times the tokens. Its gain over 5 passages is within the noise.
 - An earlier version of this table showed a clear gain for the agent. That was a bug in the scoring:
-  an answer after `Answer:` in the middle of a line was not found, which lowered only the baselines.
+  an answer after `Answer:` in the middle of a line was not found. Scoring the same answers correctly
+  removed the gain, because only the baselines had lost points.
 - A single search is told to cite and does. The agent stops searching early with the same
   instruction, so it is asked for its sources after it has answered, with one more model call. That
   call may also reword the answer.
-- `Cites` counts answers that name a passage they were given, not whether the passage supports them.
+- `Cites` counts answers that name a passage they were given, not whether the passage supports them. A few
+  answers only repeat the example sentence of the prompt; its number is not counted.
 
 One trace of a question that only the agent answered correctly is in
 [results/trace-example.json](results/trace-example.json).

@@ -308,3 +308,9 @@ def test_an_uncited_agent_answer_is_asked_for_its_sources(dataset: Dataset) -> N
     assert (run.answer, run.cited) == ("yes", ("d1",))
     assert "tools" not in requests[-1]
     assert requests[-1]["messages"][-1]["content"] == CITE_REQUEST
+
+
+def test_the_example_of_the_prompt_is_not_a_citation() -> None:
+    run = Run("q", "The bridge opened in 1932 [3]. Answer: x", passages=["a", "b", "c"])
+
+    assert run.cited == ()

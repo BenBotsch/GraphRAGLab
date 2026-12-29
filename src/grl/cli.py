@@ -254,8 +254,8 @@ def _write_example(
     rows: list[list[experiments.Outcome]], ids: list[str], gold: dict[str, hotpot.Gold]
 ) -> None:
     """Keep the trace of the first question only the agent got right, to show what it does."""
-    for query_id, first, agent in zip(ids, rows[0], rows[-1], strict=True):
-        if agent.exact and not first.exact and agent.searches > 1:
+    for query_id, *baselines, agent in zip(ids, *rows, strict=True):
+        if agent.exact and not any(o.exact for o in baselines) and agent.searches > 1:
             example: Run = agent.run
             payload = {"id": query_id, "gold": gold[query_id].answer, **example.trace()}
             (RESULTS / "trace-example.json").write_text(

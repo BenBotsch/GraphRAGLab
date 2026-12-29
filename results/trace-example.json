@@ -1,76 +1,76 @@
 {
-  "id": "5a7380b955429908901be2d4",
-  "gold": "Monsters, Inc.",
-  "question": "Which film is older, Monsters, Inc. or Earth?",
-  "answer": "Monsters, Inc",
-  "text": "Monsters, Inc. was released in 2001 [2]. Earth was released in 2007 [6]. Answer: Monsters, Inc.",
+  "id": "5a75a4135542992d0ec05fcd",
+  "gold": "Rockhill Furnace, Pennsylvania",
+  "question": "The Woodvale Historic District was built buy a company headquartered where?",
+  "answer": "Rockhill Furnace, Pennsylvania",
+  "text": "The Woodvale Historic District was built by the Rockhill Iron and Coal Company [1]. The Rockhill Iron and Coal Company is headquartered in Rockhill Furnace, Pennsylvania [6]. Answer: Rockhill Furnace, Pennsylvania",
   "cited": [
-    "Monsters, Inc.",
-    "Earth (2007 film)"
+    "Woodvale Historic District",
+    "East Broad Top Railroad and Coal Company"
   ],
   "steps": [
     {
       "kind": "model",
-      "ms": 7204.9,
-      "prompt_tokens": 295,
-      "output_tokens": 23,
+      "ms": 6999.3,
+      "prompt_tokens": 296,
+      "output_tokens": 28,
       "query": "",
       "documents": [],
       "removed": []
     },
     {
       "kind": "search",
-      "ms": 316.1,
+      "ms": 289.9,
       "prompt_tokens": 0,
       "output_tokens": 0,
-      "query": "Monsters, Inc.",
+      "query": "The Woodvale Historic District was built by a company",
       "documents": [
-        "List of Monsters, Inc. characters",
-        "Monsters, Inc.",
-        "Monsters, Inc. (franchise)",
-        "Monsters, Inc. Scream Team",
-        "Monsters University"
+        "Woodvale Historic District",
+        "Highland Historic District (Waterloo, Iowa)",
+        "Coram Shipyard Historic District",
+        "Old Ship Street Historic District",
+        "West Hill Historic District (Muscatine, Iowa)"
       ],
       "removed": []
     },
     {
       "kind": "model",
-      "ms": 8006.1,
-      "prompt_tokens": 1040,
-      "output_tokens": 18,
+      "ms": 12191.3,
+      "prompt_tokens": 1480,
+      "output_tokens": 24,
       "query": "",
       "documents": [],
       "removed": []
     },
     {
       "kind": "search",
-      "ms": 232.9,
+      "ms": 220.6,
       "prompt_tokens": 0,
       "output_tokens": 0,
-      "query": "Earth",
+      "query": "Rockhill Iron and Coal Company headquarters",
       "documents": [
-        "Earth (2007 film)",
-        "The Uninhabitable Earth",
-        "The Earth is Dancing",
-        "Antarctic",
-        "Universe (role-playing game)"
+        "East Broad Top Railroad and Coal Company",
+        "Woodvale Historic District",
+        "Robinsons-May",
+        "U.S. Bank Center (Milwaukee)",
+        "May Company California"
       ],
       "removed": []
     },
     {
       "kind": "model",
-      "ms": 8306.8,
-      "prompt_tokens": 1914,
-      "output_tokens": 33,
+      "ms": 10053.5,
+      "prompt_tokens": 2192,
+      "output_tokens": 37,
       "query": "",
       "documents": [],
       "removed": []
     },
     {
       "kind": "model",
-      "ms": 8886.0,
-      "prompt_tokens": 1946,
-      "output_tokens": 35,
+      "ms": 13305.5,
+      "prompt_tokens": 2228,
+      "output_tokens": 46,
       "query": "",
       "documents": [],
       "removed": []

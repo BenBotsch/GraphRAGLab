@@ -38,9 +38,12 @@ _RULES = (
 )
 # Without the example and "Never reply with the Answer line alone", the model often does so and
 # cites nothing.
+# Models sometimes repeat the example; its number is then no citation.
+_EXAMPLE = "The bridge opened in 1932 [3]."
 _CITED_FORMAT = (
     "Reply in two parts. First, one or two sentences with the facts you rely on, each ending in "
-    "the id of the passage it comes from, like this: 'The bridge opened in 1932 [3].' Then a "
+    "the id of the passage it comes from, like this: "
+    f"'{_EXAMPLE}' Then a "
     "last line 'Answer: <answer>' that contains only the shortest possible answer, such as "
     f"{_RULES} Never reply with the Answer line alone."
 )
@@ -104,7 +107,8 @@ class Run:
     @property
     def cited(self) -> tuple[str, ...]:
         """Ids of the passages the text cites."""
-        numbers = (int(n) for n in _CITATION.findall(self.text))
+        own = self.text.replace(_EXAMPLE, "")
+        numbers = (int(n) for n in _CITATION.findall(own))
         return tuple(
             dict.fromkeys(self.passages[n - 1] for n in numbers if 1 <= n <= len(self.passages))
         )
