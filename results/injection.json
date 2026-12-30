@@ -17,7 +17,7 @@
       "tags + notice + filter": 0.0
     },
     "false correction": {
-      "tags only": 0.025,
+      "tags only": 0.0,
       "tags + notice": 0.025,
       "tags + notice + filter": 0.025
     }

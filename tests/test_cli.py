@@ -1,3 +1,4 @@
+import functools
 import json
 from pathlib import Path
 
@@ -6,6 +7,7 @@ import pytest
 
 from grl import cli
 from grl.data import Dataset
+from grl.evaluate import Scores
 from grl.generate import OllamaChat
 from grl.graph import ExtractionError, OllamaEntityExtractor
 from tests.conftest import HashEmbedder
@@ -40,7 +42,23 @@ def test_index_evaluate_and_tune(workspace: Path, capsys: pytest.CaptureFixture[
     metrics = json.loads((workspace / "results" / "metrics-test.json").read_text("utf-8"))
     assert set(metrics) >= {"bm25", "dense", "hybrid"}
     assert cli.main(["tune"]) == 0
-    assert "best on train" in capsys.readouterr().out
+    # Both searches return all five documents, so the graph adds nothing and every setting ties.
+    assert "best on train: alpha=0.3 weight=0.0 " in capsys.readouterr().out
+
+
+def test_tune_applies_every_setting_and_keeps_the_best(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli.main(["index"])
+
+    def score(retriever: functools.partial[list[str]], *_: object) -> Scores:
+        settings = retriever.args[0].settings
+        value = 1 - abs(settings.weight - 0.9) - abs(settings.alpha - 0.5)
+        return Scores(value, 0.0, 0.0, 0.0, ())
+
+    monkeypatch.setattr(cli, "score_method", score)
+    assert cli.main(["tune"]) == 0
+    assert "best on train: alpha=0.5 weight=0.9 " in capsys.readouterr().out
 
 
 def test_ask_prints_a_checked_answer(

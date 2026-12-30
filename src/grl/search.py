@@ -77,8 +77,13 @@ class Searcher:
         walk = self._walk(query, hybrid)
         if method == "graph":
             return _hits(walk[:k])
+        # Only documents neither search returned: the hybrid hits keep their order, and the
+        # graph inserts what it reaches beyond them. With weight w the best of those lands
+        # where 1 / (60 + rank) falls below w / 61: after rank 8 for 0.9, first for above 1.
+        found = {doc_id for doc_id, _ in hybrid}
+        expansion = [doc_id for doc_id, _ in walk if doc_id not in found]
         merged = reciprocal_rank_fusion(
-            [[doc_id for doc_id, _ in hybrid], [doc_id for doc_id, _ in walk]],
+            [[doc_id for doc_id, _ in hybrid], expansion],
             weights=[1.0, self.settings.weight],
         )
         return _hits(merged[:k])

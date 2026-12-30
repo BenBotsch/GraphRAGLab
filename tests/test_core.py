@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import unicodedata
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,7 @@ from grl.generate import REFUSAL, OllamaChat, answer_question
 from grl.graph import KeyphraseExtractor, KnowledgeGraph
 from grl.metrics import mrr_at_k, ndcg_at_k, recall_at_k
 from grl.search import GraphSettings, Searcher
+from grl.text import tokenize
 from tests.conftest import HashEmbedder
 
 
@@ -33,6 +35,19 @@ def test_bm25_ranks_matching_document_first(dataset: data.Dataset) -> None:
     texts = {i: d.full_text for i, d in dataset.corpus.items()}
     hits = BM25(texts).search("hippocampal memory", 3)
     assert hits[0][0] == "d5"
+
+
+def test_bm25_matches_word_forms_and_ignores_stop_words() -> None:
+    index = BM25({"a": "The statin lowered risks.", "b": "What the doctor said."})
+    assert [i for i, _ in index.search("do statins lower the risk", 5)] == ["a"]
+    assert index.search("what is the", 5) == []
+
+
+def test_tokenize_keeps_accented_and_greek_words_whole() -> None:
+    assert tokenize("Beyoncé Müller, TNF-\u03b1") == ["beyoncé", "müller", "tnf-\u03b1"]
+    decomposed = unicodedata.normalize("NFD", "Müller")
+    assert tokenize(decomposed) == ["müller"]
+    assert tokenize("-t-cell- snake_case") == ["t-cell", "snake", "case"]
 
 
 def test_rrf_rewards_agreement() -> None:
@@ -95,6 +110,40 @@ def test_every_method_finds_the_relevant_documents(
     assert {"d1", "d3"} <= set(ids)
 
 
+class _Ranking:
+    def __init__(self, ids: list[str]) -> None:
+        self._ids = ids
+
+    def search(self, query: object, k: int) -> list[tuple[str, float]]:
+        return [(i, 1.0) for i in self._ids[:k]]
+
+
+class _ReversingWalk:
+    """Ranks the seeds backwards, then two other hits and one document no search found."""
+
+    def rank(
+        self, seed_docs: dict[str, float], seed_entities: object, **options: object
+    ) -> list[tuple[str, float]]:
+        return [(i, 1.0) for i in [*reversed(seed_docs), "d11", "d10", "new"]]
+
+
+def test_graph_inserts_new_documents_and_keeps_the_hybrid_order(embedder: HashEmbedder) -> None:
+    ids = [f"d{n:02}" for n in range(12)]
+    searcher = Searcher(
+        _Ranking(ids),  # type: ignore[arg-type]
+        _Ranking(ids),  # type: ignore[arg-type]
+        embedder,
+        _ReversingWalk(),  # type: ignore[arg-type]
+        KeyphraseExtractor(),
+        settings=GraphSettings(weight=4.0),
+    )
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 13)] == ["new", *ids]
+    searcher.settings = GraphSettings(weight=0.9)
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 13)] == [*ids[:7], "new", *ids[7:]]
+    searcher.settings = GraphSettings(weight=0.0)
+    assert [h.id for h in searcher.search("q", "hybrid+graph", 12)] == ids
+
+
 def test_unknown_method_is_rejected(dataset: data.Dataset, embedder: HashEmbedder) -> None:
     with pytest.raises(ValueError, match="method"):
         _searcher(dataset, embedder).search("x", "magic", 3)  # type: ignore[arg-type]
@@ -149,6 +198,52 @@ def test_ollama_embedder_reports_server_errors() -> None:
     client = _transport(lambda request: httpx.Response(500))
     with pytest.raises(EmbeddingError):
         OllamaEmbedder(client=client).embed(["a"])
+
+
+_DROPPED = {"error": 'Post "http://127.0.0.1:1/tokenize": EOF'}
+
+
+@pytest.mark.parametrize(("failures", "waited"), [(1, [1]), (2, [1, 2])])
+def test_ollama_embedder_repeats_a_request_that_lost_the_tokenizer(
+    failures: int, waited: list[float]
+) -> None:
+    replies = iter([httpx.Response(400, json=_DROPPED)] * failures)
+    good = httpx.Response(200, json={"embeddings": [[3.0, 4.0]]})
+    client = _transport(lambda request: next(replies, good))
+    pauses: list[float] = []
+
+    vectors = OllamaEmbedder(client=client, sleep=pauses.append).embed(["a"])
+
+    assert vectors[0].tolist() == pytest.approx([3.0, 4.0])
+    assert pauses == waited
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "requests"),
+    [
+        (400, _DROPPED, 3),
+        (400, {"error": "input too long"}, 1),
+        (400, {"error": 'Post "http://127.0.0.1:1/tokenize": connection refused'}, 1),
+        (400, {"error": "unexpected EOF"}, 1),
+        (500, _DROPPED, 1),
+    ],
+)
+def test_ollama_embedder_gives_up_and_repeats_nothing_else(
+    status: int, body: dict[str, str], requests: int
+) -> None:
+    seen: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.content)
+        return httpx.Response(status, json=body)
+
+    pauses: list[float] = []
+    embedder = OllamaEmbedder(client=_transport(handler), sleep=pauses.append)
+    with pytest.raises(EmbeddingError):
+        embedder.embed(["a"])
+    assert len(seen) == requests
+    assert pauses == [1, 2][: requests - 1]  # no pause after the last attempt
+    assert len(set(seen)) == 1
 
 
 def _chat(reply: str) -> OllamaChat:
