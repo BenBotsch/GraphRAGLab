@@ -200,6 +200,52 @@ def test_ollama_embedder_reports_server_errors() -> None:
         OllamaEmbedder(client=client).embed(["a"])
 
 
+_DROPPED = {"error": 'Post "http://127.0.0.1:1/tokenize": EOF'}
+
+
+@pytest.mark.parametrize(("failures", "waited"), [(1, [1]), (2, [1, 2])])
+def test_ollama_embedder_repeats_a_request_that_lost_the_tokenizer(
+    failures: int, waited: list[float]
+) -> None:
+    replies = iter([httpx.Response(400, json=_DROPPED)] * failures)
+    good = httpx.Response(200, json={"embeddings": [[3.0, 4.0]]})
+    client = _transport(lambda request: next(replies, good))
+    pauses: list[float] = []
+
+    vectors = OllamaEmbedder(client=client, sleep=pauses.append).embed(["a"])
+
+    assert vectors[0].tolist() == pytest.approx([3.0, 4.0])
+    assert pauses == waited
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "requests"),
+    [
+        (400, _DROPPED, 3),
+        (400, {"error": "input too long"}, 1),
+        (400, {"error": 'Post "http://127.0.0.1:1/tokenize": connection refused'}, 1),
+        (400, {"error": "unexpected EOF"}, 1),
+        (500, _DROPPED, 1),
+    ],
+)
+def test_ollama_embedder_gives_up_and_repeats_nothing_else(
+    status: int, body: dict[str, str], requests: int
+) -> None:
+    seen: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.content)
+        return httpx.Response(status, json=body)
+
+    pauses: list[float] = []
+    embedder = OllamaEmbedder(client=_transport(handler), sleep=pauses.append)
+    with pytest.raises(EmbeddingError):
+        embedder.embed(["a"])
+    assert len(seen) == requests
+    assert pauses == [1, 2][: requests - 1]  # no pause after the last attempt
+    assert len(set(seen)) == 1
+
+
 def _chat(reply: str) -> OllamaChat:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"message": {"content": reply}})
