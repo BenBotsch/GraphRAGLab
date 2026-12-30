@@ -54,48 +54,53 @@ It is a laboratory for these questions, not a product: one user, local models, n
 ### SciFact
 
 Test split, 300 queries. Intervals are 95% bootstrap intervals over the queries. The graph
-parameters (`alpha=0.3`, `weight=0.25`) were chosen on the train split only.
+parameters (`alpha=0.3`, `weight=0.0`) were chosen on the train split only. No weight above zero
+improved nDCG@10 there, so `hybrid+graph` returns the hybrid ranking. At weight 0 every `alpha`
+ties; it only shapes the `graph` row.
 
 | Method | nDCG@10 (95% interval) | Recall@10 | Recall@100 | MRR@10 | Gain in nDCG@10 over bm25 (95% interval) |
 |---|---|---|---|---|---|
-| bm25 | 0.642 (0.595 to 0.689) | 0.769 | 0.869 | 0.606 | - |
-| dense | 0.650 (0.606 to 0.695) | 0.782 | 0.904 | 0.618 | +0.008 (-0.029 to +0.046) |
-| hybrid | 0.672 (0.627 to 0.717) | 0.801 | 0.944 | 0.640 | +0.030 (+0.006 to +0.054) |
-| graph | 0.630 (0.586 to 0.673) | 0.801 | 0.890 | 0.581 | -0.013 (-0.040 to +0.016) |
-| hybrid+graph | 0.672 (0.627 to 0.716) | 0.801 | 0.944 | 0.640 | +0.030 (+0.006 to +0.054) |
+| bm25 | 0.668 (0.621 to 0.710) | 0.805 | 0.906 | 0.628 | - |
+| dense | 0.650 (0.606 to 0.695) | 0.782 | 0.904 | 0.618 | -0.018 (-0.054 to +0.019) |
+| hybrid | 0.698 (0.654 to 0.740) | 0.823 | 0.947 | 0.668 | +0.030 (+0.007 to +0.054) |
+| graph | 0.645 (0.602 to 0.685) | 0.823 | 0.909 | 0.593 | -0.023 (-0.050 to +0.007) |
+| hybrid+graph | 0.698 (0.654 to 0.740) | 0.823 | 0.947 | 0.668 | +0.030 (+0.007 to +0.054) |
 
 What the numbers say:
 
 - Fusing BM25 and dense search helps (+0.030, interval above zero). Neither alone beats the other
   by a margin the data can resolve.
-- The keyphrase graph adds nothing on top of the fusion here. SciFact claims share their
-  vocabulary with the abstracts, so lexical and dense search already find what graph links would.
-  A graph is expected to help on multi-hop questions, which the next section tests.
-- The graph alone has the same Recall@10 as the hybrid, so it finds the right documents but ranks
-  them worse. That is why it is used for expansion and not as a replacement.
+- The keyphrase graph adds nothing on top of the fusion here. A likely reason is that SciFact
+  claims share their vocabulary with the abstracts, so lexical and dense search already find what
+  graph links would. A graph is expected to help on multi-hop questions, which the next section
+  tests.
+- The walk of the graph starts at the ten best hybrid hits, and its Recall@10 equals the
+  hybrid's. It mostly reorders its starting points, and orders them worse. That is why the graph
+  may only insert documents that neither search found.
 
 Raw numbers are in [results/metrics-test.json](results/metrics-test.json).
 
 ## Multi-hop questions
 
 500 HotpotQA questions, each needing two paragraphs, over the pooled 6,852 paragraphs of the sample.
-The graph parameters (`alpha=0.5`, `weight=0.25`) were chosen on 200 other questions.
+The graph parameters (`alpha=0.3`, `weight=0.0`) were chosen on 200 other questions, again with no
+gain from any weight above zero.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/multihop-dark.svg">
-  <img src="docs/figures/multihop.svg" alt="Gain in nDCG@10 over BM25 on HotpotQA: dense search gains 0.121, hybrid 0.096, hybrid with graph 0.091, the graph alone 0.012 with an interval that includes zero.">
+  <img src="docs/figures/multihop.svg" alt="Gain in nDCG@10 over BM25 on HotpotQA: dense search gains 0.098, the hybrid and the hybrid with graph 0.077, the graph alone 0.018, all with intervals above zero.">
 </picture>
 
 | Method | nDCG@10 (95% interval) | Recall@10 | Recall@100 | MRR@10 | Gain in nDCG@10 over bm25 (95% interval) |
 |---|---|---|---|---|---|
-| bm25 | 0.751 (0.732 to 0.769) | 0.869 | 0.962 | 0.844 | - |
-| dense | 0.872 (0.855 to 0.888) | 0.918 | 0.978 | 0.941 | +0.121 (+0.102 to +0.139) |
-| hybrid | 0.848 (0.832 to 0.863) | 0.925 | 0.988 | 0.925 | +0.096 (+0.082 to +0.111) |
-| graph | 0.763 (0.744 to 0.781) | 0.925 | 0.993 | 0.807 | +0.012 (-0.006 to +0.030) |
-| hybrid+graph | 0.842 (0.826 to 0.857) | 0.925 | 0.988 | 0.917 | +0.091 (+0.077 to +0.106) |
+| bm25 | 0.774 (0.755 to 0.792) | 0.879 | 0.969 | 0.867 | - |
+| dense | 0.872 (0.855 to 0.888) | 0.918 | 0.978 | 0.941 | +0.098 (+0.080 to +0.115) |
+| hybrid | 0.851 (0.835 to 0.866) | 0.928 | 0.988 | 0.921 | +0.077 (+0.064 to +0.090) |
+| graph | 0.792 (0.774 to 0.809) | 0.928 | 0.991 | 0.848 | +0.018 (+0.001 to +0.034) |
+| hybrid+graph | 0.851 (0.835 to 0.866) | 0.928 | 0.988 | 0.921 | +0.077 (+0.064 to +0.090) |
 
-- The expectation was wrong: the keyphrase graph does not help here either. Hybrid with graph is
-  not better than hybrid, and Recall@10 is the same.
+- The expectation was wrong: the keyphrase graph does not help here either. The tuned weight is
+  zero, so hybrid with graph is the hybrid.
 - Dense search alone ranks best. Adding BM25 costs ranking quality on these questions and buys a
   little recall.
 - The paragraphs of the sample come from the questions' own candidate sets, so this corpus is much
@@ -106,6 +111,9 @@ The graph parameters (`alpha=0.5`, `weight=0.25`) were chosen on 200 other quest
 
 100 of the questions, `qwen3:8b`, hybrid search. The second baseline reads about as much as the
 agent can collect. The prompts were worked out on questions of the train split.
+
+The answer numbers and the injection test below were measured with the hybrid search as it was
+before BM25 got stemming and stop words.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/answers-dark.svg">
@@ -178,7 +186,8 @@ flowchart LR
     dense --> fusion
     fusion -->|seeds| pagerank[Personalized PageRank]
     kg[(Document and keyphrase graph)] --> pagerank
-    pagerank --> ranking[Ranked passages]
+    fusion --> ranking[Ranked passages]
+    pagerank -->|documents neither search found| ranking
     ranking --> guard[Fence and filter passages]
     guard --> answer[Answer, qwen3:8b]
     answer --> check{{Citation and claim check}}
@@ -202,10 +211,13 @@ sequenceDiagram
     M-->>U: answer and trace
 ```
 
+- `grl.bm25`: BM25 over the stems of the content words (English Snowball stemmer, stop words
+  dropped).
 - `grl.graph`: bipartite graph of documents and entities. Entities are keyphrases by default
   or names from a language model (`grl index --extractor llm`). Edges carry a tf-idf weight, very
   common and very rare entities are dropped.
-- `grl.search`: the five methods behind one `Searcher`.
+- `grl.search`: the five methods behind one `Searcher`. `hybrid+graph` keeps the order of the
+  hybrid hits and inserts documents that only the graph reached, as far up as its weight allows.
 - `grl.evaluate`: nDCG@10, Recall@10/100, MRR@10, bootstrap intervals, paired differences.
 - `grl.generate`: an answer that cites passages as `[n]`. `grounded` is true only if every
   citation points to a passage that was given.
@@ -231,13 +243,13 @@ To reproduce the results:
 
 ```sh
 uv run grl tune                                          # graph parameters, train split
-uv run grl evaluate --alpha 0.3 --graph-weight 0.25      # test split
+uv run grl evaluate --alpha 0.3 --graph-weight 0.0       # test split
 
 uv sync --group multihop --group figures                 # pyarrow reads the HotpotQA file
 uv run grl download --dataset hotpot
 uv run grl index --dataset hotpot
 uv run grl tune --dataset hotpot                         # on 200 questions of their own
-uv run grl evaluate --dataset hotpot --alpha 0.5 --graph-weight 0.25
+uv run grl evaluate --dataset hotpot --alpha 0.3 --graph-weight 0.0
 uv run grl answers && uv run grl inject && uv run grl judge   # about an hour on one GPU
 uv run --group figures python scripts/figures.py         # figures from the new results
 ```
@@ -265,6 +277,7 @@ scripts/       figures for this README
 ## Limits
 
 - Two datasets, one embedding model, one answer model, one language.
+- The stemmer and the stop words of BM25 are English.
 - The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated.
 - A cited passage number is not proof that the passage supports the sentence.
 - The claim judge is a model and was only tested on easy claims.
