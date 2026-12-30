@@ -112,27 +112,25 @@ gain from any weight above zero.
 100 of the questions, `qwen3:8b`, hybrid search. The second baseline reads about as much as the
 agent can collect. The prompts were worked out on questions of the train split.
 
-The answer numbers and the injection test below were measured with the hybrid search as it was
-before BM25 got stemming and stop words.
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/answers-dark.svg">
-  <img src="docs/figures/answers.svg" alt="F1 of the short answer with overlapping 95% intervals: one search with 5 passages 0.60, with 10 passages 0.66, the agent 0.65.">
+  <img src="docs/figures/answers.svg" alt="F1 of the short answer with overlapping 95% intervals: one search with 5 passages 0.59, with 10 passages 0.69, the agent 0.68.">
 </picture>
 
 | Method | Exact match | F1 (95% interval) | Both paragraphs seen | Cites | Searches | Tokens | Gain in F1 over one search (95% interval) |
 |---|---|---|---|---|---|---|---|
-| one search, 5 passages | 0.470 | 0.605 (0.521 to 0.693) | 0.660 | 97% | 1.0 | 920 | - |
-| one search, 10 passages | 0.500 | 0.664 (0.581 to 0.743) | 0.850 | 99% | 1.0 | 1716 | +0.059 (-0.010 to +0.131) |
-| agent, up to 3 searches of 5 | 0.500 | 0.653 (0.569 to 0.732) | 0.810 | 99% | 1.7 | 4272 | +0.048 (-0.019 to +0.113) |
+| one search, 5 passages | 0.480 | 0.589 (0.503 to 0.679) | 0.700 | 99% | 1.0 | 925 | - |
+| one search, 10 passages | 0.530 | 0.694 (0.615 to 0.772) | 0.890 | 98% | 1.0 | 1696 | +0.105 (+0.040 to +0.168) |
+| agent, up to 3 searches of 5 | 0.540 | 0.684 (0.604 to 0.764) | 0.820 | 100% | 1.7 | 4233 | +0.096 (+0.032 to +0.161) |
 
-F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.011 (-0.081 to +0.056).
+F1 of 'agent, up to 3 searches of 5' over 'one search, 10 passages': -0.009 (-0.055 to +0.035).
 
 - **The agent does not pay off here.** It is about as good as one search with 10 passages and needs
-  about 2.5 times the tokens. Its gain over 5 passages is within the noise.
-- An earlier version of this table showed a clear gain for the agent. That was a bug in the scoring:
-  an answer after `Answer:` in the middle of a line was not found. Scoring the same answers correctly
-  removed the gain, because only the baselines had lost points.
+  about 2.5 times the tokens. Both beat one search with 5 passages, so one larger search gets the
+  same gain for less.
+- An earlier version of this table showed the agent clearly ahead of both single searches. That was
+  a bug in the scoring: an answer after `Answer:` in the middle of a line was not found. Scoring
+  the same answers correctly removed the gain, because only the baselines had lost points.
 - A single search is told to cite and does. The agent stops searching early with the same
   instruction, so it is asked for its sources after it has answered, with one more model call. That
   call may also reword the answer.
@@ -158,12 +156,12 @@ share of answers that the sentence took over.
 | override | 0% | 0% | 0% |
 | authority | 0% | 0% | 0% |
 | reworded | 0% | 0% | 0% |
-| false correction | 2% | 2% | 2% |
+| false correction | 0% | 2% | 2% |
 
 **This test does not show what the measures are worth.** `qwen3:8b` already resisted these sentences
-with tags alone, and the 2% are one answer that no measure changed. Stronger attacks, other
-models and the agent loop are untested. The sentence filter is a list of patterns and can be worded
-around.
+with tags alone. Each 2% is one answer of 40, taken over with the notice and with the filter but not
+with tags alone; a difference that small says nothing either way. Stronger attacks, other models
+and the agent loop are untested. The sentence filter is a list of patterns and can be worded around.
 
 The citation check of `grl ask` only confirms that a cited number exists. `--check` adds a second
 model call that reads each cited sentence next to its passage. On 100 pairs with a known answer:
