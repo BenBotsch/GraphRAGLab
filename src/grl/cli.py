@@ -168,16 +168,19 @@ def _ranked_ids(searcher: Searcher, query: str, k: int) -> list[str]:
 
 def _tune(args: argparse.Namespace) -> int:
     dataset = _dataset(args.dataset, "train")
+    searcher = _searcher(args, dataset)  # one for the whole grid, it keeps the query vectors
     best: tuple[float, float, float] = (-1.0, 0.0, 0.0)
-    for alpha in (0.3, 0.5, 0.7):
-        for weight in (0.25, 0.5, 1.0):
-            args.alpha, args.graph_weight = alpha, weight
-            searcher = _searcher(args, dataset)
+    # Weight 0 is the hybrid alone. Ascending order, so a tie keeps the smaller graph share.
+    # Up to 0.5 new documents start below rank 60, from 0.75 they reach the upper ranks.
+    for weight in (0.0, 0.5, 0.75, 0.9, 1.0, 2.0):
+        for alpha in (0.3, 0.5, 0.7):
+            searcher.settings = GraphSettings(alpha=alpha, weight=weight)
             scores = score_method(
                 functools.partial(_ranked_ids, searcher), dataset.queries, dataset.qrels
             )
             print(f"alpha={alpha} weight={weight} nDCG@10={scores.ndcg10:.4f}")
-            best = max(best, (scores.ndcg10, alpha, weight))
+            if scores.ndcg10 > best[0]:
+                best = (scores.ndcg10, alpha, weight)
     print(f"best on train: alpha={best[1]} weight={best[2]} nDCG@10={best[0]:.4f}")
     return 0
 
