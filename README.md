@@ -291,7 +291,7 @@ passages and are harder to judge than this.
 
 - Two datasets, one embedding model, one answer model, one language.
 - The stemmer and the stop words of BM25 are English.
-- The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated.
+- The keyphrase extractor is lexical. The LLM extractor is implemented but not evaluated ([plan](docs/llm-extractor-evaluation.md)).
 - A cited passage number is not proof that the passage supports the sentence.
 - The claim judge is a model and was only tested on easy claims.
 
@@ -302,7 +302,7 @@ src/grl/       search, graph, evaluation, answers, API and command line
 tests/         tests on synthetic data
 results/       measured tables and one agent trace
 scripts/       figures for this README
-docs/          figures and banner of this README
+docs/          figures and banner of this README, evaluation plan
 ```
 
 ## Development
