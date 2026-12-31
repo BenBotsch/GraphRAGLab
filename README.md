@@ -302,6 +302,7 @@ src/grl/       search, graph, evaluation, answers, API and command line
 tests/         tests on synthetic data
 results/       measured tables and one agent trace
 scripts/       figures for this README
+docs/          figures and banner of this README
 ```
 
 ## Development
