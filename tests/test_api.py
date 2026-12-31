@@ -20,7 +20,7 @@ def test_search_endpoint_and_validation(dataset: Dataset, embedder: HashEmbedder
 def test_ask_endpoint_returns_a_cited_answer(dataset: Dataset, embedder: HashEmbedder) -> None:
     chat = _chat(lambda _: {"content": "Statins lower cholesterol [1]."})
     client = TestClient(create_app(_searcher(dataset, embedder), dataset.corpus, chat))
-    params = {"q": "statin cholesterol", "k": 2}
+    params: dict[str, str | int] = {"q": "statin cholesterol", "k": 2}
 
     top = client.get("/search", params=params).json()[0]["id"]
     body = client.get("/ask", params=params).json()
