@@ -1,6 +1,6 @@
 # Serving image: the API on a prebuilt index. Build after `grl download` and `grl index`.
 # Ollama runs outside the container; point OLLAMA_HOST at it.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never
